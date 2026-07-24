@@ -28,12 +28,33 @@ const CheckIcon = `
 // Store the current click handler so we can remove it
 let currentCopyHandler = null;
 
+// decodeURIComponent throws on malformed sequences (a stray "%" in the URL),
+// which shouldn't make an otherwise valid URL look invalid.
+const safeDecode = (value) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 export const processUrl = async (raw) => {
   try {
     const encoded = encodeURIComponent(raw);
-    const decoded = decodeURIComponent(raw);
+    const decoded = safeDecode(raw);
+
+    // Parse the URL exactly as pasted so nested encoded values (%3F, %26, %3D
+    // inside a param) stay inside their own param instead of leaking into the
+    // top level query string. Only fall back to the decoded text when the raw
+    // input isn't a valid URL on its own (e.g. a fully percent-encoded URL).
+    let url;
+    try {
+      url = new URL(raw);
+    } catch {
+      url = new URL(decoded);
+    }
+
     const isEncoded = decoded !== raw;
-    const url = isEncoded ? new URL(decoded) : new URL(raw);
 
     // Async - fetch metadata
     processMetadata(url.href);
